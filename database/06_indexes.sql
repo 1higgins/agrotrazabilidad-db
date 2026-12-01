@@ -51,11 +51,11 @@ CREATE INDEX idx_liquidacion_estado_mercado
     ON LIQUIDACION (estadoLiquidacionID, tipoMercado);
 
 
--- INDICES MODULO D: EMPAQUE Y EMBARQUE
+-- INDICES EMPAQUE Y EMBARQUE
 
 CREATE INDEX idx_pallet_fecha_empaque
     ON PALLET (fechaEmpaque);
-    
+
 CREATE INDEX idx_contenedor_puerto_fecha
     ON CONTENEDOR (puertoSalida, fechaEmbarque);
 
