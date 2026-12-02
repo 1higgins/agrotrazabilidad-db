@@ -225,3 +225,22 @@ SELECT
 FROM resumen_cultivo_puerto
 ORDER BY puertoSalida, rankingEnPuerto;
 
+-- AUDITORIA DE TRATAMIENTOS Y VERIFICACION DE FECHA LIBERACION
+SELECT
+    tr.tratamientoID,
+    l.codigoLote,
+    l.nombreCultivo,
+    pq.nombreComercial AS productoQuimico,
+    tr.fechaAplicacion,
+    tr.periodoCarenciaDias,
+    tr.fechaLiberacionCosecha AS fechaLiberacionRegistrada,
+    fnFechaLiberacionTratamiento(tr.fechaAplicacion, tr.periodoCarenciaDias) AS fechaLiberacionCalculada,
+    CASE
+        WHEN tr.fechaLiberacionCosecha = fnFechaLiberacionTratamiento(tr.fechaAplicacion, tr.periodoCarenciaDias)
+            THEN 'OK - COINCIDE'
+        ELSE 'REVISAR DIFERENCIA'
+    END AS estadoCalculoCarencia
+FROM TRATAMIENTO tr
+JOIN LOTE l ON tr.codigoLote = l.codigoLote
+JOIN PRODUCTO_QUIMICO pq ON tr.productoID = pq.productoID
+ORDER BY tr.fechaAplicacion DESC, tr.tratamientoID;
