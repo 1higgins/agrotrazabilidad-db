@@ -13,35 +13,64 @@ CREATE TABLE TIPO_ASOCIACION (
     nombreAsociacion VARCHAR(50) NOT NULL UNIQUE
 );
 
-CREATE TABLE PRODUCTOR (
-    dniRuc VARCHAR(20) NOT NULL PRIMARY KEY,
-    nombreRazonSocial VARCHAR(150) NOT NULL,
-    cuentaBancaria VARCHAR(50) NOT NULL,
-    numeroTelefono VARCHAR(20) NOT NULL,
-    tipoAsociacionID INT NOT NULL,
+CREATE TABLE BANCO (
+    bancoID INT AUTO_INCREMENT PRIMARY KEY,
+    nombreBanco VARCHAR(50) NOT NULL UNIQUE
+);
 
+CREATE TABLE PRODUCTOR (
+    dniRuc VARCHAR(11) NOT NULL PRIMARY KEY 
+		CHECK (dniRuc REGEXP '^[0-9]{8}$|^[0-9]{11}$'),
+    nombreRazonSocial VARCHAR(150) NOT NULL,
+    numeroTelefono CHAR(9) NOT NULL
+		CHECK (numeroTelefono REGEXP '^9[0-9]{8}$'),
+    tipoAsociacionID INT NOT NULL,
+	bancoID INT NOT NULL,
+	numeroCuenta VARCHAR(30) NOT NULL,
+    
     CONSTRAINT fk_tipo_asociacion
         FOREIGN KEY (tipoAsociacionID)
         REFERENCES TIPO_ASOCIACION(asociacionID)
         ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+	
+    CONSTRAINT fk_productor_banco
+        FOREIGN KEY (bancoID)
+        REFERENCES BANCO(bancoID)
+        ON UPDATE CASCADE
         ON DELETE RESTRICT
+);
+
+CREATE TABLE UBIGEO (
+codigoUbigeo CHAR(6) PRIMARY KEY, 
+departamento VARCHAR(50) NOT NULL, 
+provincia VARCHAR(50) NOT NULL, 
+distrito VARCHAR(50) NOT NULL
 );
 
 CREATE TABLE PARCELA (
     parcelaID INT AUTO_INCREMENT PRIMARY KEY,
     codigoCatastralSunarp VARCHAR(50) UNIQUE NOT NULL,
-    dniRucProductor VARCHAR(20) NOT NULL,
-    ubigeo VARCHAR(100) NOT NULL,
+    dniRucProductor VARCHAR(11) NOT NULL,
+    codigoUbigeo CHAR(6) NOT NULL,
+    sectorAgricola VARCHAR(80) NOT NULL,
     areaTotalHectareas DECIMAL(10,2) NOT NULL
         CHECK (areaTotalHectareas > 0),
-    coordenadaPoligonal TEXT NOT NULL,
-
-    CONSTRAINT fkParcelaProductor
+    coordenadaPoligonal POLYGON NOT NULL SRID 4326,
+	
+    CONSTRAINT fk_Parcela_Productor
         FOREIGN KEY (dniRucProductor)
         REFERENCES PRODUCTOR(dniRuc)
         ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+        
+	CONSTRAINT fk_parcela_ubigeo 
+		FOREIGN KEY (codigoUbigeo)
+		REFERENCES UBIGEO(codigoUbigeo) 
+        ON UPDATE CASCADE 
         ON DELETE RESTRICT
 );
+
 
 CREATE TABLE LOTE (
     codigoLote INT AUTO_INCREMENT PRIMARY KEY,
@@ -72,7 +101,13 @@ CREATE TABLE CERTIFICACION_PARCELA (
     fechaEmision DATE NOT NULL,
     fechaVencimiento DATE NOT NULL,
     estadoVigencia VARCHAR(30) NOT NULL DEFAULT 'VIGENTE',
-
+	
+    CONSTRAINT chk_fechas_certificacion
+		CHECK (fechaVencimiento >= fechaEmision),
+	
+    CONSTRAINT chk_estado_vigencia
+		CHECK (estadoVigencia IN ('VIGENTE','POR VENCER','VENCIDA','SUSPENDIDA')),
+    
     CONSTRAINT fkCertificacionID
         FOREIGN KEY (certificacionID)
         REFERENCES CERTIFICACION(certificacionID)
@@ -98,7 +133,7 @@ CREATE TABLE INSPECTOR (
 
 CREATE TABLE PRODUCTO_QUIMICO (
     productoID INT AUTO_INCREMENT PRIMARY KEY,
-    nombreComercial VARCHAR(100) NOT NULL,
+    nombreComercial VARCHAR(100) NOT NULL UNIQUE,
     periodoCarenciaDias INT NOT NULL CHECK (periodoCarenciaDias >= 0)
 );
 
@@ -111,6 +146,9 @@ CREATE TABLE TRATAMIENTO (
     periodoCarenciaDias INT NOT NULL 
         CHECK (periodoCarenciaDias >= 0),
     
+    CONSTRAINT chk_fechas_tratamiento
+		CHECK (fechaLiberacionCosecha >= fechaAplicacion),
+        
     CONSTRAINT fkTratamientoProducto
         FOREIGN KEY (productoID)
         REFERENCES PRODUCTO_QUIMICO(productoID)
@@ -132,6 +170,12 @@ CREATE TABLE ACTA_INSPECCION (
     fechaCosechaPlanificada DATE NOT NULL,
     estadoHabilitadoCosecha BOOLEAN NOT NULL,
     observaciones TEXT,
+	
+    CONSTRAINT chk_fechas_acta
+		CHECK (fechaCosechaPlanificada >= fechaInspeccion),
+	
+	CONSTRAINT chk_obs_rechazo
+		CHECK (estadoHabilitadoCosecha = 1 OR (observaciones IS NOT NULL AND TRIM(observaciones) <> '')),
 
     CONSTRAINT fkActaInspector
         FOREIGN KEY (inspectorID)
@@ -154,17 +198,23 @@ CREATE TABLE TICKET_ACOPIO (
     codigoTicket INT AUTO_INCREMENT PRIMARY KEY,
     codigoLote INT NOT NULL,
     transportistaID VARCHAR(20) NOT NULL,
-    horaRecepcion TIME NOT NULL,
     fechaHoraRecepcion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    cantidadJabas INT UNSIGNED NOT NULL,
+    cantidadJabas INT UNSIGNED NOT NULL CHECK (cantidadJabas > 0),
     pesoBruto DECIMAL(10,2) NOT NULL CHECK (pesoBruto > 0),
     tara DECIMAL(10,2) NOT NULL CHECK (tara >= 0),
-
+	
+    CONSTRAINT chk_peso_bruto_mayor_tara CHECK (pesoBruto > tara),
+    
     CONSTRAINT fk_ticket_lote
         FOREIGN KEY (codigoLote)
         REFERENCES LOTE(codigoLote)
         ON UPDATE CASCADE
         ON DELETE RESTRICT
+);
+CREATE TABLE CALIBRE (
+	calibreID INT AUTO_INCREMENT PRIMARY KEY, 
+	nombreCultivo VARCHAR(50) NOT NULL, 
+	descripcionCalibre TEXT NOT NULL
 );
 
 CREATE TABLE CONTROL_CALIDAD (
@@ -176,8 +226,16 @@ CREATE TABLE CONTROL_CALIDAD (
         CHECK (porcentajeDeformidad BETWEEN 0 AND 100),
     porcentajeMadurez DECIMAL(5,2) NOT NULL DEFAULT 0.00
         CHECK (porcentajeMadurez BETWEEN 0 AND 100),
-    calibrePromedio VARCHAR(50) NOT NULL,
-
+    calibreID INT NOT NULL,
+	
+    CONSTRAINT chk_suma_descarte_max_100
+		CHECK ((porcentajePlaga + porcentajeDeformidad + porcentajeMadurez)<= 100),
+        
+	CONSTRAINT fk_control_calibre FOREIGN KEY (calibreID)
+		REFERENCES CALIBRE(calibreID) 
+        ON UPDATE CASCADE 
+        ON DELETE RESTRICT,
+        
     CONSTRAINT fkControlAcopio
         FOREIGN KEY (ticketAcopioID)
         REFERENCES TICKET_ACOPIO(codigoTicket)
@@ -199,7 +257,7 @@ CREATE TABLE LIQUIDACION (
         CHECK (pesoNetoPagable > 0),
     tipoMercado VARCHAR(30) NOT NULL 
         CHECK (tipoMercado IN ('Exportacion', 'Mercado Nacional')),
-    montoTotalPagar DECIMAL (12,2) UNSIGNED NOT NULL,
+    montoTotalPagar DECIMAL(12,2) NOT NULL CHECK (montoTotalPagar > 0),
     tarifaPorKilo DECIMAL(10, 2) NOT NULL 
         CHECK (tarifaPorKilo > 0),
 
@@ -234,7 +292,14 @@ CREATE TABLE CONTENEDOR (
     puertoSalida VARCHAR(50) NOT NULL,
     puertoDestino VARCHAR(50) NOT NULL,
     fechaEmbarque DATE NOT NULL,
-    temperaturaReefer DECIMAL(5,2) NOT NULL
+    temperaturaReefer DECIMAL(5,2) NOT NULL,
+    
+    CONSTRAINT chk_puertos_distintos 
+		CHECK (puertoSalida <> puertoDestino),
+	
+    CONSTRAINT chk_temp_reefer 
+		CHECK (temperaturaReefer BETWEEN -5.00 AND 20.00)
+
 );
 
 CREATE TABLE PALLET_TICKET (
@@ -244,6 +309,8 @@ CREATE TABLE PALLET_TICKET (
     cantidadFrutaAsignada DECIMAL(10,2) NOT NULL
         CHECK (cantidadFrutaAsignada > 0),
     
+    CONSTRAINT uq_pallet_ticket UNIQUE (palletID, ticketAcopioID),
+
     CONSTRAINT fkPallet
         FOREIGN KEY (palletID)
         REFERENCES PALLET(palletID)
@@ -260,7 +327,7 @@ CREATE TABLE PALLET_TICKET (
 CREATE TABLE CONTENEDOR_PALLET (
     contenedorPalletID INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     contenedorID INT NOT NULL,
-    palletID INT NOT NULL,
+    palletID INT NOT NULL UNIQUE,
     posicionEstiba VARCHAR(50),
     fechaConsolidacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
