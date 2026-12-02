@@ -104,10 +104,10 @@ SELECT
     prod.dniRuc,
     prod.nombreRazonSocial AS Productor,
     l.nombreCultivo,
-    AVG(cc.porcentajePlaga) AS Promedio_Plaga_Pct,
-    AVG(cc.porcentajeDeformidad) AS Promedio_Deformidad_Pct,
-    AVG(cc.porcentajeMadurez) AS Promedio_Madurez_Pct,
-    AVG(cc.porcentajePlaga + cc.porcentajeDeformidad + cc.porcentajeMadurez) AS Promedio_Total_Descarte_Pct
+    AVG(cc.porcentajePlaga) AS promedioPlaga,
+    AVG(cc.porcentajeDeformidad) AS promedioDeformidad,
+    AVG(cc.porcentajeMadurez) AS promedioMadurez,
+    AVG(cc.porcentajePlaga + cc.porcentajeDeformidad + cc.porcentajeMadurez) AS promedioTotalDescarte
 FROM CONTROL_CALIDAD cc
 JOIN TICKET_ACOPIO t ON cc.ticketAcopioID = t.codigoTicket
 JOIN LOTE l ON t.codigoLote = l.codigoLote
@@ -118,23 +118,23 @@ GROUP BY
     prod.dniRuc,
     prod.nombreRazonSocial,
     l.nombreCultivo
-ORDER BY Promedio_Total_Descarte_Pct DESC;
+ORDER BY promedioTotalDescarte DESC;
 
 -- PRODUCTIVIDAD Y RESULTADOS POR INSPECTOR FITOSANITARIO
 SELECT 
     i.inspectorID,
     i.nombresCompletos AS Inspector,
-    i.licenciaAutorizacion AS Licencia_SENASA,
-    COUNT(ai.codigoActa) AS Total_Inspecciones_Realizadas,
-    SUM(CASE WHEN ai.estadoHabilitadoCosecha = 1 THEN 1 ELSE 0 END) AS Lotes_Aprobados_Habilitados,
-    SUM(CASE WHEN ai.estadoHabilitadoCosecha = 0 THEN 1 ELSE 0 END) AS Lotes_Rechazados
+    i.licenciaAutorizacion AS licenciaSENASA,
+    COUNT(ai.codigoActa) AS totalInspecciones,
+    SUM(CASE WHEN ai.estadoHabilitadoCosecha = 1 THEN 1 ELSE 0 END) AS lotesAprobadosHabilitados,
+    SUM(CASE WHEN ai.estadoHabilitadoCosecha = 0 THEN 1 ELSE 0 END) AS lotesRechazados
 FROM INSPECTOR i
 LEFT JOIN ACTA_INSPECCION ai ON i.inspectorID = ai.inspectorID
 GROUP BY 
     i.inspectorID,
     i.nombresCompletos,
     i.licenciaAutorizacion
-ORDER BY Total_Inspecciones_Realizadas DESC;
+ORDER BY totalInspecciones DESC;
 
 -- TRAZABILIDAD COMPLETA DESDE EL CONTENEDOR AHSTA EL PRODUCTOR Y PARCELA
 SELECT
