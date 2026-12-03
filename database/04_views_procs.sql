@@ -421,8 +421,7 @@ DELIMITER ;
 
 
 -- =====================================================================
--- BLOQUE 2.6: VISTAS OPERATIVAS Y DE AUDITORIA (4 VISTAS)
--- Integradas con las funciones de 05_functions_2.sql
+-- VISTAS OPERATIVAS Y DE AUDITORIA
 -- =====================================================================
 
 USE agrotrazabilidad_db;
