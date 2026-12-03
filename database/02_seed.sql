@@ -1040,4 +1040,4 @@ INSERT INTO CONTENEDOR_PALLET (contenedorPalletID, contenedorID, palletID, posic
     (108, 6, 80, 'P08', '2026-10-29 07:18:00'),
     (109, 6, 83, 'P09', '2026-10-31 16:18:00'),
     (110, 6, 84, 'P10', '2026-10-31 17:11:00');
- 
+ COMMIT
