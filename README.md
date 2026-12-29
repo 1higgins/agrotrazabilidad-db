@@ -1,4 +1,4 @@
-# 🌱 AgroTrazabilidad DB
+# AgroTrazabilidad DB
 
 Sistema de base de datos relacional en **MySQL** diseñado para gestionar y garantizar la **trazabilidad agroexportadora de extremo a extremo**.
 
